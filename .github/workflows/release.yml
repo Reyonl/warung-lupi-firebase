@@ -63,8 +63,9 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | head -1)
           CERTS=$("$APKSIGNER" verify --print-certs "$APK")
           echo "$CERTS"
-          EXPECTED="${{ secrets.ANDROID_CERT_SHA256 }}"
-          ACTUAL=$(echo "$CERTS" | grep -o 'SHA-256 digest: [0-9A-F:]*' | head -1 | sed 's/SHA-256 digest: //')
+          # Normalisasi: buang titik-komi + lowercase agar perbandingan akurat
+          EXPECTED=$(echo "${{ secrets.ANDROID_CERT_SHA256 }}" | tr -d ':' | tr 'A-F' 'a-f')
+          ACTUAL=$(echo "$CERTS" | grep -o 'SHA-256 digest: [0-9A-Fa-f]*' | head -1 | sed 's/SHA-256 digest: //' | tr -d ':' | tr 'A-F' 'a-f')
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "::error::APK ditandatangani dengan kunci yang salah ($ACTUAL, diharapkan $EXPECTED). Update in-place ke pengguna akan gagal."
             exit 1
