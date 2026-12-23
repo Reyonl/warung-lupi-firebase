@@ -23,14 +23,34 @@ Future<void> main() async {
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
     );
-    if (FirebaseAuth.instance.currentUser == null) {
-      await FirebaseAuth.instance
-          .signInAnonymously()
-          .timeout(const Duration(milliseconds: 800));
-    }
+    await _ensureAnonymousAuth();
   } catch (_) {}
 
   runApp(const RekapanWarungApp());
+}
+
+/// Pastikan sesi anonymous terautentikasi sebelum layar memuat data.
+///
+/// Security rules Firestore menolak semua read/write bila `request.auth == null`
+/// — sign-in anonymous yang timeout (jaringan lambat saat pertama buka) bikin
+/// aplikasi tampak "tidak terkoneksi database" dan kosong. Dipanggil berulang
+/// (retry) dengan timeout yang realistis; bila tetap gagal (benar-benar
+/// offline), aplikasi tetap terbuka dan data mengalir dari cache lokal.
+Future<void> _ensureAnonymousAuth() async {
+  for (var attempt = 0; attempt < 3; attempt++) {
+    if (FirebaseAuth.instance.currentUser != null) return;
+    try {
+      await FirebaseAuth.instance
+          .signInAnonymously()
+          .timeout(const Duration(seconds: 10));
+      return;
+    } catch (_) {
+      // Jeda lalu coba lagi — sign-in pertama kali bisa lambat (network).
+      if (attempt < 2) {
+        await Future.delayed(Duration(seconds: 2 * (attempt + 1)));
+      }
+    }
+  }
 }
 
 class RekapanWarungApp extends StatelessWidget {

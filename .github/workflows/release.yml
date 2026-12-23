@@ -15,6 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # Keystore release stabil (lihat flutter-ci.yml) — APK harus selalu
+      # ditandatangani keystore yang sama supaya user bisa update-in-place.
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload-keystore.jks
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,11 +42,34 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Setup release keystore
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 belum di-set di repo secrets."
+            exit 1
+          fi
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          chmod 600 "$ANDROID_KEYSTORE_PATH"
+
       - name: Test (gate sebelum rilis)
         run: flutter test
 
       - name: Build release APK
         run: flutter build apk --release
+
+      - name: Verifikasi tanda tangan APK
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | head -1)
+          CERTS=$("$APKSIGNER" verify --print-certs "$APK")
+          echo "$CERTS"
+          EXPECTED="${{ secrets.ANDROID_CERT_SHA256 }}"
+          ACTUAL=$(echo "$CERTS" | grep -o 'SHA-256 digest: [0-9A-F:]*' | head -1 | sed 's/SHA-256 digest: //')
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK ditandatangani dengan kunci yang salah ($ACTUAL, diharapkan $EXPECTED). Update in-place ke pengguna akan gagal."
+            exit 1
+          fi
+          echo "APK ditandatangani keystore release yang benar: $ACTUAL"
 
       - name: GitHub Release dengan APK
         uses: softprops/action-gh-release@v2

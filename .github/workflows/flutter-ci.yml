@@ -9,6 +9,14 @@ jobs:
   build:
     name: Validate & Build APK
     runs-on: ubuntu-latest
+    env:
+      # Keystore release stabil — dipakai build.gradle.kts untuk menandatangani
+      # APK rilis. Tanpa ini, tiap build CI memakai debug keystore acak sehingga
+      # update APK selalu ditolak Android (harus uninstall dulu).
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload-keystore.jks
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,6 +47,16 @@ jobs:
 
       - name: Test
         run: flutter test
+
+      - name: Setup release keystore
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 belum di-set di repo secrets."
+            exit 1
+          fi
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          chmod 600 "$ANDROID_KEYSTORE_PATH"
+          ls -la "$ANDROID_KEYSTORE_PATH"
 
       - name: Build release APK
         run: flutter build apk --release
