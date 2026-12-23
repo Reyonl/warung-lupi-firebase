@@ -7,6 +7,7 @@ class Prefs {
   static const _thermalSize = 'thermalSize';
   static const _printerName = 'savedPrinterName';
   static const _printerId = 'savedPrinterId';
+  static const _showBarcode = 'showBarcode';
 
   static Future<String> getThermalSize() async {
     final p = await SharedPreferences.getInstance();
@@ -16,6 +17,16 @@ class Prefs {
   static Future<void> setThermalSize(String size) async {
     final p = await SharedPreferences.getInstance();
     await p.setString(_thermalSize, size);
+  }
+
+  static Future<bool> getShowBarcode() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getBool(_showBarcode) ?? true;
+  }
+
+  static Future<void> setShowBarcode(bool value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_showBarcode, value);
   }
 
   static Future<String> getPrinterName() async {

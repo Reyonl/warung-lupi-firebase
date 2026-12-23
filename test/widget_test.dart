@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:rekapan_warung/core/theme/app_theme.dart';
 import 'package:rekapan_warung/models/models.dart';
@@ -169,6 +170,39 @@ void main() {
       expect(find.text('Sebelum Potongan'), findsOneWidget);
       expect(find.text('12.000'), findsOneWidget);
       expect(find.text('7.000'), findsNWidgets(2));
+    });
+  });
+
+  group('ThermalReceipt — QRIS barcode on/off (efisiensi kertas)', () {
+    Widget pumpReceipt({required bool showBarcode}) {
+      return MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ThermalReceipt(
+              transaction: _receiptTransaction(),
+              size: '80mm',
+              preview: true,
+              showBarcode: showBarcode,
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('showBarcode: true → QR tampil', (tester) async {
+      await tester.pumpWidget(pumpReceipt(showBarcode: true));
+      expect(find.byType(QrImageView), findsOneWidget);
+    });
+
+    testWidgets('showBarcode: false → QR tidak tampil, footer tetap ada', (
+      tester,
+    ) async {
+      await tester.pumpWidget(pumpReceipt(showBarcode: false));
+      expect(find.byType(QrImageView), findsNothing);
+      // Footer & total tetap dirender
+      expect(find.text('Terima kasih sudah belanja'), findsOneWidget);
+      expect(find.text('TOTAL'), findsOneWidget);
     });
   });
 }

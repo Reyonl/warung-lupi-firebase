@@ -19,12 +19,14 @@ class ThermalReceipt extends StatelessWidget {
   final Transaction transaction;
   final String size; // '58mm' | '80mm'
   final bool preview; // true = preview layar (300/400px), false = versi print
+  final bool showBarcode; // tampilkan QRIS QR di struk (on/off efisiensi kertas)
 
   const ThermalReceipt({
     super.key,
     required this.transaction,
     this.size = '58mm',
     this.preview = true,
+    this.showBarcode = true,
   });
 
   double get _width => size == '58mm' ? 300 : 400;
@@ -296,15 +298,17 @@ class ThermalReceipt extends StatelessWidget {
             ),
           ],
           // QR & footer
-          const SizedBox(height: 20),
-          Center(
-            child: QrImageView(
-              data: ThermalReceiptData.qrisValue,
-              size: preview ? 140 : 100,
-              backgroundColor: Colors.white,
+          if (showBarcode) ...[
+            const SizedBox(height: 20),
+            Center(
+              child: QrImageView(
+                data: ThermalReceiptData.qrisValue,
+                size: preview ? 140 : 100,
+                backgroundColor: Colors.white,
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
           Text(
             'Terima kasih sudah belanja',
             textAlign: TextAlign.center,

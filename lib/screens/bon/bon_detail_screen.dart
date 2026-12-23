@@ -65,6 +65,7 @@ class _BonDetailScreenState extends State<BonDetailScreen> {
       _t?.withItemOrder(widget.customItemOrder ?? const []);
 
   String _thermalSize = '58mm';
+  bool _showBarcode = true;
   bool _isPrinting = false;
   String? _printError;
 
@@ -78,11 +79,15 @@ class _BonDetailScreenState extends State<BonDetailScreen> {
 
   Future<void> _init() async {
     final size = await Prefs.getThermalSize();
+    final showBarcode = await Prefs.getShowBarcode();
     final printerName = await Prefs.getPrinterName();
     if (mounted && printerName.isEmpty) {
       _printError = 'Printer belum dikonfigurasi. Silakan buka menu Pengaturan → Printer Thermal terlebih dahulu.';
     }
-    if (mounted) setState(() => _thermalSize = size);
+    if (mounted) setState(() {
+      _thermalSize = size;
+      _showBarcode = showBarcode;
+    });
     _load();
   }
 
@@ -124,6 +129,11 @@ class _BonDetailScreenState extends State<BonDetailScreen> {
     await Prefs.setThermalSize(size);
   }
 
+  Future<void> _handleShowBarcodeChange(bool v) async {
+    setState(() => _showBarcode = v);
+    await Prefs.setShowBarcode(v);
+  }
+
   Future<void> _handleCetak() async {
     final t = _ordered;
     if (t == null) return;
@@ -143,6 +153,7 @@ class _BonDetailScreenState extends State<BonDetailScreen> {
         thermalSize: _thermalSize,
         printerName: printerName,
         printerId: printerId,
+        showBarcode: _showBarcode,
       );
     } catch (e) {
       if (mounted) setState(() => _printError = 'Printer bermasalah: $e');
@@ -500,6 +511,10 @@ class _BonDetailScreenState extends State<BonDetailScreen> {
                     selected: _thermalSize,
                     onChanged: _handleSizeChange,
                   ),
+                  _BarcodeToggle(
+                    value: _showBarcode,
+                    onChanged: _handleShowBarcodeChange,
+                  ),
                   OutlineButton(
                     label: 'Edit',
                     onPressed: _openEdit,
@@ -573,6 +588,7 @@ class _BonDetailScreenState extends State<BonDetailScreen> {
                     transaction: t,
                     size: _thermalSize,
                     preview: true,
+                    showBarcode: _showBarcode,
                   ),
                 ),
               ),
@@ -726,6 +742,44 @@ class _SizeToggle extends StatelessWidget {
               color: active ? AppColors.gray900 : Colors.white,
               child: Text(
                 s,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: active ? Colors.white : AppColors.textMuted,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _BarcodeToggle extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _BarcodeToggle({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [true, false].map((v) {
+          final active = value == v;
+          return InkWell(
+            onTap: () => onChanged(v),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              color: active ? AppColors.gray900 : Colors.white,
+              child: Text(
+                v ? 'QR ON' : 'QR OFF',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

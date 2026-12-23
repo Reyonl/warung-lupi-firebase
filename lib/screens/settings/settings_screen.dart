@@ -27,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _size = '58mm';
   String _printerName = '';
   String _printerId = '';
+  bool _showBarcode = true;
   bool _loadingPrefs = true;
 
   // Pairing (Bluetooth Classic paired devices)
@@ -56,11 +57,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final size = await Prefs.getThermalSize();
     final name = await Prefs.getPrinterName();
     final id = await Prefs.getPrinterId();
+    final showBarcode = await Prefs.getShowBarcode();
     if (!mounted) return;
     setState(() {
       _size = size;
       _printerName = name;
       _printerId = id;
+      _showBarcode = showBarcode;
       _loadingPrefs = false;
     });
   }
@@ -157,6 +160,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Prefs.setThermalSize(v);
   }
 
+  Future<void> _changeShowBarcode(bool v) async {
+    setState(() => _showBarcode = v);
+    await Prefs.setShowBarcode(v);
+  }
+
   Future<void> _exportBackup() async {
     if (_exportingBackup) return;
     setState(() {
@@ -247,6 +255,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
                 _SizeCard(size: _size, onChanged: _changeSize),
+                const SizedBox(height: 16),
+                _BarcodeCard(
+                  showBarcode: _showBarcode,
+                  onChanged: _changeShowBarcode,
+                ),
               ],
             ],
           ),
@@ -579,6 +592,61 @@ class _SizeCard extends StatelessWidget {
                 'Pengaturan ukuran kertas berhasil disimpan.',
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BarcodeCard extends StatelessWidget {
+  final bool showBarcode;
+  final ValueChanged<bool> onChanged;
+
+  const _BarcodeCard({required this.showBarcode, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.qr_code, size: 18, color: AppColors.brand600),
+              SizedBox(width: 8),
+              Text(
+                'BARCODE / QRIS DI STRUK',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: AppColors.gray800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Tampilkan QRIS QR di struk thermal. Matikan untuk hemat kertas & mempercepat pencetakan.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ),
+              Switch(
+                value: showBarcode,
+                onChanged: onChanged,
+                activeThumbColor: AppColors.brand600,
+              ),
+            ],
           ),
         ],
       ),

@@ -142,6 +142,7 @@ class PrinterService {
     required String thermalSize, // '58mm' | '80mm'
     required String printerName,
     required String printerId,
+    bool showBarcode = true, // tampilkan QRIS QR (hemat kertas bila false)
   }) async {
     final mac = await resolveMac(
       printerName: printerName,
@@ -149,7 +150,7 @@ class PrinterService {
     );
     await _connect(mac);
     try {
-      final bytes = buildEscPos(transaction, thermalSize);
+      final bytes = buildEscPos(transaction, thermalSize, showBarcode: showBarcode);
       await _write(bytes);
       // Jeda agar buffer printer selesai dicetak sebelum koneksi ditutup.
       await Future.delayed(const Duration(milliseconds: 600));
@@ -186,7 +187,7 @@ class PrinterService {
   }
 
   /// Bangun byte ESC/POS struk — padanan kode `handleCetak` di TransactionDetail.jsx.
-  Uint8List buildEscPos(Transaction t, String size) {
+  Uint8List buildEscPos(Transaction t, String size, {bool showBarcode = true}) {
     final maxChars = size == '80mm' ? 48 : 32;
     final bytes = <int>[];
 
@@ -309,31 +310,34 @@ class PrinterService {
     }
     addText('\n');
 
-    // QR Code QRIS (static value dari TransactionDetail.jsx)
-    const qrisData =
-        '00020101021126610014COM.GO-JEK.WWW01189360091431908993800210G1908993800303UMI51440014ID.CO.QRIS.WWW0215ID10253695702010303UMI5204549953033605802ID5923WARUNG LUPI, Pagedangan6009TANGERANG61051533062070703A0163044C4B';
-    final qrisBytes = utf8.encode(qrisData);
-    final pL = (qrisBytes.length + 3) % 256;
-    final pH = (qrisBytes.length + 3) ~/ 256;
+    // QR Code QRIS (static value dari TransactionDetail.jsx) — dilewati bila
+    // pengguna mematikan barcode di Pengaturan (hemat kertas thermal).
+    if (showBarcode) {
+      const qrisData =
+          '00020101021126610014COM.GO-JEK.WWW01189360091431908993800210G1908993800303UMI51440014ID.CO.QRIS.WWW0215ID10253695702010303UMI5204549953033605802ID5923WARUNG LUPI, Pagedangan6009TANGERANG61051533062070703A0163044C4B';
+      final qrisBytes = utf8.encode(qrisData);
+      final pL = (qrisBytes.length + 3) % 256;
+      final pH = (qrisBytes.length + 3) ~/ 256;
 
-    addBytes([0x1B, 0x61, 0x01]); // center
-    addBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]); // Model 2
-    addBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x05]); // Size 5
-    addBytes([
-      0x1D,
-      0x28,
-      0x6B,
-      0x03,
-      0x00,
-      0x31,
-      0x45,
-      0x31,
-    ]); // Error correction M
-    addBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]); // Store data
-    addBytes(qrisBytes.toList());
-    addBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]); // Print QR
+      addBytes([0x1B, 0x61, 0x01]); // center
+      addBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]); // Model 2
+      addBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x05]); // Size 5
+      addBytes([
+        0x1D,
+        0x28,
+        0x6B,
+        0x03,
+        0x00,
+        0x31,
+        0x45,
+        0x31,
+      ]); // Error correction M
+      addBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]); // Store data
+      addBytes(qrisBytes.toList());
+      addBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]); // Print QR
 
-    addText('\n');
+      addText('\n'); // spasi tambahan setelah QR (dilewati bila barcode mati)
+    }
     addBytes([0x1B, 0x61, 0x01]);
     addText('Terima kasih sudah belanja\n');
     addText('Semoga puas di hati\n\n\n');

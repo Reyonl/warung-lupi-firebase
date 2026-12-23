@@ -20,5 +20,6 @@ void main() {
     expect(find.text('Backup & Simpan ke Google Drive (.json)'), findsOneWidget);
     expect(find.text('PRINTER THERMAL'), findsOneWidget);
     expect(find.text('UKURAN KERTAS DEFAULT'), findsOneWidget);
+    expect(find.text('BARCODE / QRIS DI STRUK'), findsOneWidget);
   });
 }
